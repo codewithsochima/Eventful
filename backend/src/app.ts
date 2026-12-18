@@ -3,6 +3,7 @@ import cors from "cors"
 import authRouter from "./routes/auth.js"
 import usersRouter from "./routes/users.js"
 import eventsRouter from "./routes/events.js"
+import ticketsRouter from "./routes/tickets.js"
 import authenticate, { AuthRequest } from "./middleware/auth.js"
 import authorize from "./middleware/authorize.js"
 
@@ -21,6 +22,7 @@ app.get("/", (req, res) => {
 app.use("/api/auth", authRouter)
 app.use("/api/users", usersRouter)
 app.use("/api/events", eventsRouter)
+app.use("/api/tickets", ticketsRouter)
 
 app.get("/api/protected", authenticate, (req: AuthRequest, res) => {
   res.status(200).json({
