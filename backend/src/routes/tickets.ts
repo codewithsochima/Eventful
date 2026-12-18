@@ -105,6 +105,35 @@ router.post(
 )
 
 router.get(
+  "/my",
+  authenticate,
+  authorize("eventee"),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const tickets = await Ticket.find({
+        eventee: req.userId
+      })
+        .populate("event", "title description venue startDate endDate ticketPrice")
+        .sort({ createdAt: -1 })
+
+      return res.status(200).json({
+        success: true,
+        message: "Your tickets retrieved successfully",
+        count: tickets.length,
+        tickets
+      })
+    } catch (error) {
+      console.error("Ticket history retrieval error:", error)
+
+      return res.status(500).json({
+        success: false,
+        message: "Something went wrong while retrieving your tickets"
+      })
+    }
+  }
+)
+
+router.get(
   "/verify/:reference",
   authenticate,
   authorize("eventee"),
