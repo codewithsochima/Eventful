@@ -1,4 +1,3 @@
-
 import { Router, Response } from "express"
 import mongoose from "mongoose"
 import Event, { ReminderTiming, EventStatus } from "../models/Event.js"
@@ -56,6 +55,45 @@ router.get(
     }
   }
 )
+
+router.get("/:id", async (req, res) => {
+  try {
+    const { id } = req.params
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid event ID"
+      })
+    }
+
+    const event = await Event.findOne({
+      _id: id,
+      status: "published",
+      endDate: { $gte: new Date() }
+    })
+
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found"
+      })
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Event retrieved successfully",
+      event
+    })
+  } catch (error) {
+    console.error("Single event retrieval error:", error)
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong while retrieving the event"
+    })
+  }
+})
 
 router.patch(
   "/:id/cancel",
