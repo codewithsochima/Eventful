@@ -2,6 +2,7 @@ import express from "express"
 import cors from "cors"
 import authRouter from "./routes/auth.js"
 import authenticate, { AuthRequest } from "./middleware/auth.js"
+import authorize from "./middleware/authorize.js"
 
 const app = express()
 
@@ -22,6 +23,20 @@ app.get("/api/protected", authenticate, (req: AuthRequest, res) => {
     success: true,
     message: "You have accessed a protected route",
     userId: req.userId
+  })
+})
+
+app.get("/api/creator-only", authenticate, authorize("creator"), (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Creator access granted"
+  })
+})
+
+app.get("/api/eventee-only", authenticate, authorize("eventee"), (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Eventee access granted"
   })
 })
 
