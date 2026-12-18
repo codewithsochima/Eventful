@@ -1,4 +1,6 @@
+
 import { Router, Response } from "express"
+import mongoose from "mongoose"
 import Event, { ReminderTiming, EventStatus } from "../models/Event.js"
 import authenticate, { AuthRequest } from "../middleware/auth.js"
 import authorize from "../middleware/authorize.js"
@@ -50,6 +52,210 @@ router.get(
       return res.status(500).json({
         success: false,
         message: "Something went wrong while retrieving your events"
+      })
+    }
+  }
+)
+
+router.patch(
+  "/:id/cancel",
+  authenticate,
+  authorize("creator"),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const { id } = req.params
+
+      if (!mongoose.isValidObjectId(id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid event ID"
+        })
+      }
+
+      const event = await Event.findOne({
+        _id: id,
+        creator: req.userId
+      })
+
+      if (!event) {
+        return res.status(404).json({
+          success: false,
+          message: "Event not found"
+        })
+      }
+
+      if (event.status === "cancelled") {
+        return res.status(400).json({
+          success: false,
+          message: "Event has already been cancelled"
+        })
+      }
+
+      event.status = "cancelled"
+      await event.save()
+
+      return res.status(200).json({
+        success: true,
+        message: "Event cancelled successfully",
+        event
+      })
+    } catch (error) {
+      console.error("Event cancellation error:", error)
+
+      return res.status(500).json({
+        success: false,
+        message: "Something went wrong while cancelling the event"
+      })
+    }
+  }
+)
+
+router.put(
+  "/:id",
+  authenticate,
+  authorize("creator"),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const { id } = req.params
+
+      if (!mongoose.isValidObjectId(id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid event ID"
+        })
+      }
+
+      const event = await Event.findOne({
+        _id: id,
+        creator: req.userId
+      })
+
+      if (!event) {
+        return res.status(404).json({
+          success: false,
+          message: "Event not found"
+        })
+      }
+
+      const {
+        title,
+        description,
+        venue,
+        startDate,
+        endDate,
+        ticketPrice,
+        totalTickets,
+        creatorReminderTimes,
+        status
+      } = req.body
+
+      if (
+        typeof title !== "string" ||
+        !title.trim() ||
+        typeof description !== "string" ||
+        !description.trim() ||
+        typeof venue !== "string" ||
+        !venue.trim() ||
+        !startDate ||
+        !endDate ||
+        ticketPrice === undefined ||
+        totalTickets === undefined
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "All required event fields must be provided"
+        })
+      }
+
+      const parsedStartDate = new Date(startDate)
+      const parsedEndDate = new Date(endDate)
+
+      if (
+        Number.isNaN(parsedStartDate.getTime()) ||
+        Number.isNaN(parsedEndDate.getTime()) ||
+        parsedEndDate <= parsedStartDate
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide valid event dates"
+        })
+      }
+
+      if (
+        typeof ticketPrice !== "number" ||
+        !Number.isFinite(ticketPrice) ||
+        ticketPrice < 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Ticket price must be a valid non-negative number"
+        })
+      }
+
+      if (
+        typeof totalTickets !== "number" ||
+        !Number.isInteger(totalTickets) ||
+        totalTickets < 1
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Total tickets must be a positive whole number"
+        })
+      }
+
+      const allowedReminders: ReminderTiming[] = [
+        "1_hour",
+        "1_day",
+        "1_week"
+      ]
+
+      const reminders = creatorReminderTimes ?? event.creatorReminderTimes
+
+      if (
+        !Array.isArray(reminders) ||
+        reminders.some(
+          (reminder) => !allowedReminders.includes(reminder)
+        )
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid creator reminder timing"
+        })
+      }
+
+      const allowedStatuses: EventStatus[] = ["draft", "published"]
+      const eventStatus = status ?? event.status
+
+      if (!allowedStatuses.includes(eventStatus)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid event status"
+        })
+      }
+
+      event.title = title.trim()
+      event.description = description.trim()
+      event.venue = venue.trim()
+      event.startDate = parsedStartDate
+      event.endDate = parsedEndDate
+      event.ticketPrice = ticketPrice
+      event.totalTickets = totalTickets
+      event.creatorReminderTimes = reminders
+      event.status = eventStatus
+
+      await event.save()
+
+      return res.status(200).json({
+        success: true,
+        message: "Event updated successfully",
+        event
+      })
+    } catch (error) {
+      console.error("Event update error:", error)
+
+      return res.status(500).json({
+        success: false,
+        message: "Something went wrong while updating the event"
       })
     }
   }
@@ -145,7 +351,6 @@ router.post(
       }
 
       const allowedStatuses: EventStatus[] = ["draft", "published"]
-
       const eventStatus = status ?? "draft"
 
       if (!allowedStatuses.includes(eventStatus)) {
