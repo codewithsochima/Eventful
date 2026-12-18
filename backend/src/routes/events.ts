@@ -1,10 +1,59 @@
-
 import { Router, Response } from "express"
 import Event, { ReminderTiming, EventStatus } from "../models/Event.js"
 import authenticate, { AuthRequest } from "../middleware/auth.js"
 import authorize from "../middleware/authorize.js"
 
 const router = Router()
+
+router.get("/", async (req, res) => {
+  try {
+    const events = await Event.find({
+      status: "published",
+      endDate: { $gte: new Date() }
+    }).sort({ startDate: 1 })
+
+    return res.status(200).json({
+      success: true,
+      message: "Events retrieved successfully",
+      count: events.length,
+      events
+    })
+  } catch (error) {
+    console.error("Event retrieval error:", error)
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong while retrieving events"
+    })
+  }
+})
+
+router.get(
+  "/my",
+  authenticate,
+  authorize("creator"),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const events = await Event.find({
+        creator: req.userId
+      }).sort({ createdAt: -1 })
+
+      return res.status(200).json({
+        success: true,
+        message: "Your events retrieved successfully",
+        count: events.length,
+        events
+      })
+    } catch (error) {
+      console.error("Creator events retrieval error:", error)
+
+      return res.status(500).json({
+        success: false,
+        message: "Something went wrong while retrieving your events"
+      })
+    }
+  }
+)
 
 router.post(
   "/",
