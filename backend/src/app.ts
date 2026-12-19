@@ -1,6 +1,8 @@
 
 import express from "express"
 import cors from "cors"
+import swaggerUi from "swagger-ui-express"
+import swaggerSpec from "./config/swagger.js"
 import authRouter from "./routes/auth.js"
 import usersRouter from "./routes/users.js"
 import eventsRouter from "./routes/events.js"
@@ -24,6 +26,8 @@ app.get("/", (req, res) => {
     message: "Welcome to Eventful API"
   })
 })
+
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec))
 
 app.use("/api", rateLimiter)
 
