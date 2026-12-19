@@ -8,6 +8,7 @@ import ticketsRouter from "./routes/tickets.js"
 import attendanceRouter from "./routes/attendance.js"
 import analyticsRouter from "./routes/analytics.js"
 import remindersRouter from "./routes/reminders.js"
+import notificationsRouter from "./routes/notifications.js"
 import authenticate, { AuthRequest } from "./middleware/auth.js"
 import authorize from "./middleware/authorize.js"
 
@@ -30,6 +31,7 @@ app.use("/api/tickets", ticketsRouter)
 app.use("/api/attendance", attendanceRouter)
 app.use("/api/analytics", analyticsRouter)
 app.use("/api/reminders", remindersRouter)
+app.use("/api/notifications", notificationsRouter)
 
 app.get("/api/protected", authenticate, (req: AuthRequest, res) => {
   res.status(200).json({
