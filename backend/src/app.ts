@@ -6,6 +6,7 @@ import usersRouter from "./routes/users.js"
 import eventsRouter from "./routes/events.js"
 import ticketsRouter from "./routes/tickets.js"
 import attendanceRouter from "./routes/attendance.js"
+import analyticsRouter from "./routes/analytics.js"
 import authenticate, { AuthRequest } from "./middleware/auth.js"
 import authorize from "./middleware/authorize.js"
 
@@ -26,6 +27,7 @@ app.use("/api/users", usersRouter)
 app.use("/api/events", eventsRouter)
 app.use("/api/tickets", ticketsRouter)
 app.use("/api/attendance", attendanceRouter)
+app.use("/api/analytics", analyticsRouter)
 
 app.get("/api/protected", authenticate, (req: AuthRequest, res) => {
   res.status(200).json({
