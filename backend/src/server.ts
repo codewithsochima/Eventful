@@ -1,10 +1,8 @@
 
-import dotenv from "dotenv"
+import "dotenv/config"
 import app from "./app.js"
 import connectDatabase from "./config/database.js"
 import { startReminderScheduler } from "./services/reminderScheduler.js"
-
-dotenv.config()
 
 const PORT = process.env.PORT || 5000
 

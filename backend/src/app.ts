@@ -11,6 +11,7 @@ import remindersRouter from "./routes/reminders.js"
 import notificationsRouter from "./routes/notifications.js"
 import authenticate, { AuthRequest } from "./middleware/auth.js"
 import authorize from "./middleware/authorize.js"
+import rateLimiter from "./middleware/rateLimiter.js"
 
 const app = express()
 
@@ -23,6 +24,8 @@ app.get("/", (req, res) => {
     message: "Welcome to Eventful API"
   })
 })
+
+app.use("/api", rateLimiter)
 
 app.use("/api/auth", authRouter)
 app.use("/api/users", usersRouter)

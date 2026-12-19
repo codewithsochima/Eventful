@@ -1,31 +1,89 @@
+
 import { Router, Response } from "express"
 import mongoose from "mongoose"
 import Event, { ReminderTiming, EventStatus } from "../models/Event.js"
 import authenticate, { AuthRequest } from "../middleware/auth.js"
 import authorize from "../middleware/authorize.js"
+import redis from "../config/redis.js"
 
 const router = Router()
 
+const clearPublicEventsCache = async (): Promise<void> => {
+  try {
+    await redis.del("events:public")
+  } catch (error) {
+    console.error("Redis cache clearing error:", error)
+  }
+}
+
 router.get("/", async (req, res) => {
   try {
-    const events = await Event.find({
+    const cachedEvents = await redis.get<unknown>("events:public")
+
+    let events: unknown[] | null = null
+
+    if (Array.isArray(cachedEvents)) {
+      events = cachedEvents
+    } else if (typeof cachedEvents === "string") {
+      const parsedEvents: unknown = JSON.parse(cachedEvents)
+
+      if (Array.isArray(parsedEvents)) {
+        events = parsedEvents
+      }
+    }
+
+    if (events !== null) {
+      return res.status(200).json({
+        success: true,
+        message: "Events retrieved successfully",
+        count: events.length,
+        events,
+        cached: true
+      })
+    }
+
+    const databaseEvents = await Event.find({
       status: "published",
       endDate: { $gte: new Date() }
     }).sort({ startDate: 1 })
 
+    await redis.set(
+      "events:public",
+      JSON.stringify(databaseEvents),
+      { ex: 60 }
+    )
+
     return res.status(200).json({
       success: true,
       message: "Events retrieved successfully",
-      count: events.length,
-      events
+      count: databaseEvents.length,
+      events: databaseEvents,
+      cached: false
     })
   } catch (error) {
     console.error("Event retrieval error:", error)
 
-    return res.status(500).json({
-      success: false,
-      message: "Something went wrong while retrieving events"
-    })
+    try {
+      const events = await Event.find({
+        status: "published",
+        endDate: { $gte: new Date() }
+      }).sort({ startDate: 1 })
+
+      return res.status(200).json({
+        success: true,
+        message: "Events retrieved successfully",
+        count: events.length,
+        events,
+        cached: false
+      })
+    } catch (databaseError) {
+      console.error("Event database retrieval error:", databaseError)
+
+      return res.status(500).json({
+        success: false,
+        message: "Something went wrong while retrieving events"
+      })
+    }
   }
 })
 
@@ -131,6 +189,7 @@ router.patch(
 
       event.status = "cancelled"
       await event.save()
+      await clearPublicEventsCache()
 
       return res.status(200).json({
         success: true,
@@ -252,7 +311,7 @@ router.put(
       if (
         !Array.isArray(reminders) ||
         reminders.some(
-          (reminder) => !allowedReminders.includes(reminder)
+          reminder => !allowedReminders.includes(reminder)
         )
       ) {
         return res.status(400).json({
@@ -282,6 +341,7 @@ router.put(
       event.status = eventStatus
 
       await event.save()
+      await clearPublicEventsCache()
 
       return res.status(200).json({
         success: true,
@@ -379,7 +439,7 @@ router.post(
       if (
         !Array.isArray(reminders) ||
         reminders.some(
-          (reminder) => !allowedReminders.includes(reminder)
+          reminder => !allowedReminders.includes(reminder)
         )
       ) {
         return res.status(400).json({
@@ -410,6 +470,8 @@ router.post(
         creatorReminderTimes: reminders,
         status: eventStatus
       })
+
+      await clearPublicEventsCache()
 
       return res.status(201).json({
         success: true,
