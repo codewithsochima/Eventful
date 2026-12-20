@@ -113,7 +113,10 @@ router.get(
       const tickets = await Ticket.find({
         eventee: req.userId
       })
-        .populate("event", "title description venue startDate endDate ticketPrice")
+        .populate(
+          "event",
+          "title description venue startDate endDate ticketPrice category city state imageUrl"
+        )
         .sort({ createdAt: -1 })
 
       return res.status(200).json({

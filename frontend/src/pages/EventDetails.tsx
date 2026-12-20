@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import { useAuth } from "../context/AuthContext"
 import { getEventById } from "../services/events"
+import { apiRequest } from "../services/api"
 import type { Event } from "../types"
 import { getErrorMessage } from "../utils/errors"
 import {
@@ -31,6 +32,14 @@ type LoadState =
   | { status: "unavailable" }
   | { status: "error"; message: string }
 
+interface InitializePaymentResponse {
+  success: boolean
+  message: string
+  authorizationUrl: string
+  accessCode: string
+  reference: string
+}
+
 const UNAVAILABLE_MESSAGES = ["Event not found", "Invalid event ID"]
 
 export default function EventDetails() {
@@ -39,14 +48,15 @@ export default function EventDetails() {
 }
 
 function EventDetailsContent({ id }: { id?: string }) {
-  const { user } = useAuth()
+  const { user, token } = useAuth()
   const location = useLocation()
   const [state, setState] = useState<LoadState>(
     id ? { status: "loading" } : { status: "unavailable" }
   )
   const [attempt, setAttempt] = useState(0)
   const [copied, setCopied] = useState(false)
-  const [checkoutNotice, setCheckoutNotice] = useState(false)
+  const [checkoutLoading, setCheckoutLoading] = useState(false)
+  const [checkoutError, setCheckoutError] = useState("")
   const [imageFailed, setImageFailed] = useState(false)
 
   useEffect(() => {
@@ -104,6 +114,32 @@ function EventDetailsContent({ id }: { id?: string }) {
       window.setTimeout(() => setCopied(false), 2500)
     } catch {
       window.prompt("Copy this event link", link)
+    }
+  }
+
+  async function handleCheckout(eventId: string) {
+    if (!token || checkoutLoading) return
+
+    setCheckoutLoading(true)
+    setCheckoutError("")
+
+    try {
+      const response = await apiRequest<InitializePaymentResponse>(
+        `/tickets/initialize/${eventId}`,
+        { method: "POST" },
+        token
+      )
+
+      if (!response.authorizationUrl) {
+        throw new Error("Paystack did not provide a checkout link.")
+      }
+
+      window.location.assign(response.authorizationUrl)
+    } catch (error) {
+      setCheckoutError(
+        getErrorMessage(error, "Unable to start ticket checkout. Please try again.")
+      )
+      setCheckoutLoading(false)
     }
   }
 
@@ -200,13 +236,15 @@ function EventDetailsContent({ id }: { id?: string }) {
         <button
           type="button"
           className="btn btn-primary btn-block"
-          onClick={() => setCheckoutNotice(true)}
+          onClick={() => void handleCheckout(event._id)}
+          disabled={checkoutLoading}
         >
-          Get tickets
+          {checkoutLoading ? "Connecting to Paystack..." : "Get tickets"}
         </button>
-        {checkoutNotice && (
-          <p className="ticket-note ticket-note-info" role="status">
-            Ticket checkout isn’t connected yet.
+
+        {checkoutError && (
+          <p className="ticket-note ticket-note-info" role="alert">
+            {checkoutError}
           </p>
         )}
       </>

@@ -25,14 +25,19 @@ router.get(
         .populate("eventee", "fullName email")
         .sort({ createdAt: -1 })
 
+      const eventMap = new Map(
+        events.map(event => [event._id.toString(), event])
+      )
+
       const paymentDetails = tickets.map(ticket => {
-        const event = events.find(
-          item => item._id.toString() === ticket.event.toString()
-        )
+        const event = eventMap.get(ticket.event.toString())
 
         return {
           ticketId: ticket._id,
+          ticketCode: ticket.ticketCode,
+          eventId: ticket.event.toString(),
           event: event?.title || "Unknown event",
+          eventDate: event?.startDate || null,
           eventee: ticket.eventee,
           amountKobo: ticket.amount,
           amountNaira: ticket.amount / 100,

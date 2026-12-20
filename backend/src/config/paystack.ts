@@ -42,13 +42,18 @@ export const initializePayment = async (
   amount: number,
   reference: string
 ): Promise<InitializePaymentData> => {
+  const frontendUrl = (
+    process.env.FRONTEND_URL || "http://localhost:5173"
+  ).replace(/\/$/, "")
+
   const response = await axios.post<PaystackResponse<InitializePaymentData>>(
     "https://api.paystack.co/transaction/initialize",
     {
       email,
       amount,
       reference,
-      currency: "NGN"
+      currency: "NGN",
+      callback_url: `${frontendUrl}/payment/callback`
     },
     {
       headers: getPaystackHeaders()
