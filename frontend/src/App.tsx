@@ -1,3 +1,4 @@
+
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 import SiteLayout from "./components/SiteLayout";
@@ -10,6 +11,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import PaymentCallback from "./pages/PaymentCallback";
 import MyTicketsPage from "./pages/eventee/MyTicketsPage";
+import EventeeDashboard from "./pages/eventee/EventeeDashboard";
 import CreatorDashboardPage from "./pages/creator/CreatorDashboardPage";
 import CreatorAnalyticsPage from "./pages/creator/CreatorAnalyticsPage";
 import CreatorOrdersPage from "./pages/creator/CreatorOrdersPage";
@@ -56,6 +58,15 @@ function App() {
       <Route element={<SiteLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/events/:id" element={<EventDetails />} />
+
+        <Route
+          path="/eventee/dashboard"
+          element={
+            <EventeeRoute>
+              <EventeeDashboard />
+            </EventeeRoute>
+          }
+        />
 
         <Route
           path="/eventee/tickets"
