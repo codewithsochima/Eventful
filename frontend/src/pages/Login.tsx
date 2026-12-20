@@ -1,116 +1,150 @@
-
-import { useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
-import { CalendarDays, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react"
-import { loginUser } from "../services/auth"
+import { useRef, useState } from "react"
+import type { FormEvent } from "react"
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom"
+import { CircleAlert, CircleCheck } from "lucide-react"
+import AuthLayout from "../components/AuthLayout"
+import { PasswordField, TextField } from "../components/FormFields"
+import { getPostAuthPath } from "../constants/roleRoutes"
 import { useAuth } from "../context/AuthContext"
+import { loginUser } from "../services/auth"
+import { getErrorMessage } from "../utils/errors"
+
+interface LoginState {
+  registered?: boolean
+  email?: string
+  from?: string
+}
+
+interface LoginErrors {
+  email?: string
+  password?: string
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function validateEmail(value: string) {
+  if (!value.trim()) return "Enter your email address"
+  if (!EMAIL_PATTERN.test(value.trim())) return "Enter a valid email address"
+}
+
+function validatePassword(value: string) {
+  if (!value) return "Enter your password"
+}
 
 export default function Login() {
+  const { user, token, setSession } = useAuth()
   const navigate = useNavigate()
-  const { setSession } = useAuth()
+  const location = useLocation()
+  const state = (location.state as LoginState | null) ?? {}
+  const formRef = useRef<HTMLFormElement>(null)
 
-  const [email, setEmail] = useState("")
+  const [email, setEmail] = useState(state.email ?? "")
   const [password, setPassword] = useState("")
-  const [showPassword, setShowPassword] = useState(false)
+  const [errors, setErrors] = useState<LoginErrors>({})
+  const [formError, setFormError] = useState("")
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState("")
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  if (user && token) {
+    return <Navigate to={getPostAuthPath(user.role, state.from)} replace />
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setError("")
+    setFormError("")
+
+    const nextErrors: LoginErrors = {
+      email: validateEmail(email),
+      password: validatePassword(password)
+    }
+    setErrors(nextErrors)
+
+    if (nextErrors.email || nextErrors.password) {
+      requestAnimationFrame(() =>
+        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+      )
+      return
+    }
+
     setLoading(true)
 
     try {
-      const response = await loginUser({ email, password })
+      const response = await loginUser({ email: email.trim(), password })
 
       if (!response.token) {
         throw new Error("Login did not return an authentication token")
       }
 
       setSession(response.user, response.token)
-
-      navigate(
-        response.user.role === "creator"
-          ? "/creator/dashboard"
-          : "/eventee/dashboard"
-      )
+      navigate(getPostAuthPath(response.user.role, state.from), { replace: true })
     } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Unable to log in"
-      )
+      setFormError(getErrorMessage(error, "Unable to log in"))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <main className="auth-page">
-      <div className="auth-card">
-        <Link to="/" className="auth-brand">
-          <span className="brand-icon">
-            <CalendarDays size={22} />
-          </span>
-          <span>event<span className="brand-highlight">ful</span></span>
-        </Link>
-
-        <div className="auth-heading">
-          <span className="section-eyebrow">Welcome back</span>
-          <h1>Log in to Eventful</h1>
-          <p>Sign in to discover events and manage your experiences.</p>
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Log in to your Eventful account to get tickets or manage your events."
+      footer={
+        <>
+          New to Eventful?{" "}
+          <Link to="/register" state={{ from: state.from }}>
+            Create an account
+          </Link>
+        </>
+      }
+    >
+      {state.registered && !formError && (
+        <div className="alert alert-success" role="status">
+          <CircleCheck size={20} aria-hidden="true" />
+          <span>Your account is ready. Log in to continue.</span>
         </div>
+      )}
 
-        {error && (
-          <div className="auth-error" role="alert">
-            {error}
-          </div>
-        )}
+      {formError && (
+        <div className="alert alert-error" role="alert">
+          <CircleAlert size={20} aria-hidden="true" />
+          <span>{formError}</span>
+        </div>
+      )}
 
-        <form className="auth-form" onSubmit={handleSubmit}>
-          <label htmlFor="email">Email address</label>
-          <div className="auth-input">
-            <Mail size={19} />
-            <input
-              id="email"
-              type="email"
-              placeholder="Enter your email address"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email"
-              required
-            />
-          </div>
+      <form onSubmit={handleSubmit} ref={formRef} noValidate>
+        <TextField
+          label="Email address"
+          type="email"
+          name="email"
+          autoComplete="email"
+          value={email}
+          error={errors.email}
+          onChange={(event) => {
+            setEmail(event.target.value)
+            if (errors.email) {
+              setErrors({ ...errors, email: validateEmail(event.target.value) })
+            }
+          }}
+          onBlur={() => setErrors({ ...errors, email: email ? validateEmail(email) : undefined })}
+        />
 
-          <label htmlFor="password">Password</label>
-          <div className="auth-input">
-            <LockKeyhole size={19} />
-            <input
-              id="password"
-              type={showPassword ? "text" : "password"}
-              placeholder="Enter your password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-              required
-            />
-            <button
-              type="button"
-              className="password-toggle"
-              onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-            >
-              {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-            </button>
-          </div>
+        <PasswordField
+          label="Password"
+          name="password"
+          autoComplete="current-password"
+          value={password}
+          error={errors.password}
+          onChange={(event) => {
+            setPassword(event.target.value)
+            if (errors.password) {
+              setErrors({ ...errors, password: validatePassword(event.target.value) })
+            }
+          }}
+        />
 
-          <button className="auth-submit" type="submit" disabled={loading}>
-            {loading ? "Signing in..." : "Log in"}
-          </button>
-        </form>
-
-        <p className="auth-switch">
-          Don't have an account? <Link to="/register">Sign up</Link>
-        </p>
-      </div>
-    </main>
+        <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
+          {loading ? "Logging in…" : "Log in"}
+        </button>
+      </form>
+    </AuthLayout>
   )
 }

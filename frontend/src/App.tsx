@@ -1,20 +1,22 @@
 import { Route, Routes } from "react-router-dom"
-import Footer from "./components/Footer"
-import Navbar from "./components/Navbar"
+import SiteLayout from "./components/SiteLayout"
+import EventDetails from "./pages/EventDetails"
 import Home from "./pages/Home"
+import Login from "./pages/Login"
+import Register from "./pages/Register"
 
 function App() {
   return (
-    <div className="app-shell">
-      <Navbar />
-
-      <Routes>
+    <Routes>
+      <Route element={<SiteLayout />}>
         <Route path="/" element={<Home />} />
+        <Route path="/events/:id" element={<EventDetails />} />
         <Route path="*" element={<Home />} />
-      </Routes>
+      </Route>
 
-      <Footer />
-    </div>
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+    </Routes>
   )
 }
 

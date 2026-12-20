@@ -76,6 +76,32 @@ const parseDiscoveryFields = (
   return { fields }
 }
 
+const parseImageUrl = (
+  value: unknown
+): { imageUrl?: string; error?: string } => {
+  if (value === undefined || value === null || value === "") {
+    return {}
+  }
+
+  if (typeof value !== "string" || value.trim().length > 2048) {
+    return { error: "Image URL must be valid and no more than 2048 characters" }
+  }
+
+  const imageUrl = value.trim()
+
+  try {
+    const parsedUrl = new URL(imageUrl)
+
+    if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+      return { error: "Image URL must use HTTP or HTTPS" }
+    }
+  } catch {
+    return { error: "Please provide a valid image URL" }
+  }
+
+  return { imageUrl }
+}
+
 router.get("/", async (req, res) => {
   try {
     const cachedEvents = await redis.get<unknown>("events:public")
@@ -340,6 +366,15 @@ router.put(
         })
       }
 
+      const imageResult = parseImageUrl(req.body.imageUrl)
+
+      if (imageResult.error) {
+        return res.status(400).json({
+          success: false,
+          message: imageResult.error
+        })
+      }
+
       const parsedStartDate = new Date(startDate)
       const parsedEndDate = new Date(endDate)
 
@@ -412,6 +447,11 @@ router.put(
       event.category = discoveryResult.fields.category
       event.city = discoveryResult.fields.city
       event.state = discoveryResult.fields.state
+
+      if (req.body.imageUrl !== undefined) {
+        event.imageUrl = imageResult.imageUrl
+      }
+
       event.startDate = parsedStartDate
       event.endDate = parsedEndDate
       event.ticketPrice = ticketPrice
@@ -477,6 +517,15 @@ router.post(
         return res.status(400).json({
           success: false,
           message: discoveryResult.error
+        })
+      }
+
+      const imageResult = parseImageUrl(req.body.imageUrl)
+
+      if (imageResult.error) {
+        return res.status(400).json({
+          success: false,
+          message: imageResult.error
         })
       }
 
@@ -550,6 +599,7 @@ router.post(
         title: title.trim(),
         description: description.trim(),
         venue: venue.trim(),
+        imageUrl: imageResult.imageUrl,
         ...discoveryResult.fields,
         startDate: parsedStartDate,
         endDate: parsedEndDate,

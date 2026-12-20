@@ -22,6 +22,7 @@ export interface IEvent extends Document {
   title: string
   description: string
   venue: string
+  imageUrl?: string
   category?: EventCategory
   city?: string
   state?: string
@@ -50,6 +51,11 @@ const eventSchema = new Schema<IEvent>(
       type: String,
       required: true,
       trim: true
+    },
+    imageUrl: {
+      type: String,
+      trim: true,
+      maxlength: 2048
     },
     category: {
       type: String,

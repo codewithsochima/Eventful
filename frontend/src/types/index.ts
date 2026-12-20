@@ -1,3 +1,4 @@
+
 export type UserRole = "creator" | "eventee"
 
 export type EventStatus = "draft" | "published" | "cancelled"
@@ -26,6 +27,7 @@ export interface Event {
   title: string
   description: string
   venue: string
+  imageUrl?: string
   category?: EventCategory
   city?: string
   state?: string

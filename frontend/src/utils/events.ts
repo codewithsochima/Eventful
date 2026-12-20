@@ -1,3 +1,4 @@
+
 import { whenOptions } from "../constants/discovery"
 import type { WhenFilter } from "../constants/discovery"
 import type { Event } from "../types"
@@ -19,6 +20,31 @@ const monthFormat = new Intl.DateTimeFormat("en-NG", { month: "short" })
 export function formatEventDateTime(isoDate: string) {
   const date = new Date(isoDate)
   return `${dateFormat.format(date)} • ${timeFormat.format(date).toUpperCase()}`
+}
+
+export function formatEventSchedule(startDate: string, endDate: string) {
+  const start = new Date(startDate)
+  const end = new Date(endDate)
+
+  if (start.toDateString() === end.toDateString()) {
+    return [
+      dateFormat.format(start),
+      `${timeFormat.format(start).toUpperCase()} – ${timeFormat.format(end).toUpperCase()}`
+    ]
+  }
+
+  return [
+    `Starts: ${formatEventDateTime(startDate)}`,
+    `Ends: ${formatEventDateTime(endDate)}`
+  ]
+}
+
+export function getMapUrl(event: Event) {
+  const location = [event.venue, event.city, event.state]
+    .filter(Boolean)
+    .join(", ")
+
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
 }
 
 export function getDateParts(isoDate: string) {
