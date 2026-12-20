@@ -1,7 +1,12 @@
 
 import { Router, Response } from "express"
 import mongoose from "mongoose"
-import Event, { ReminderTiming, EventStatus } from "../models/Event.js"
+import Event, {
+  ReminderTiming,
+  EventStatus,
+  EVENT_CATEGORIES,
+  EventCategory
+} from "../models/Event.js"
 import authenticate, { AuthRequest } from "../middleware/auth.js"
 import authorize from "../middleware/authorize.js"
 import redis from "../config/redis.js"
@@ -14,6 +19,61 @@ const clearPublicEventsCache = async (): Promise<void> => {
   } catch (error) {
     console.error("Redis cache clearing error:", error)
   }
+}
+
+interface DiscoveryFields {
+  category?: EventCategory
+  city?: string
+  state?: string
+}
+
+const parseDiscoveryFields = (
+  body: Record<string, unknown>,
+  existing?: DiscoveryFields
+): { fields?: DiscoveryFields; error?: string } => {
+  const fields: DiscoveryFields = { ...existing }
+
+  if (body.category !== undefined) {
+    if (body.category === null || body.category === "") {
+      delete fields.category
+    } else if (
+      typeof body.category !== "string" ||
+      !(EVENT_CATEGORIES as readonly string[]).includes(body.category)
+    ) {
+      return { error: "Please provide a valid event category" }
+    } else {
+      fields.category = body.category as EventCategory
+    }
+  }
+
+  for (const field of ["city", "state"] as const) {
+    const value = body[field]
+
+    if (value === undefined) {
+      continue
+    }
+
+    if (value === null || value === "") {
+      delete fields[field]
+      continue
+    }
+
+    if (typeof value !== "string" || value.trim().length > 80) {
+      return {
+        error: `${field === "city" ? "City" : "State"} must be a valid text value of no more than 80 characters`
+      }
+    }
+
+    const trimmedValue = value.trim()
+
+    if (trimmedValue) {
+      fields[field] = trimmedValue
+    } else {
+      delete fields[field]
+    }
+  }
+
+  return { fields }
 }
 
 router.get("/", async (req, res) => {
@@ -264,6 +324,22 @@ router.put(
         })
       }
 
+      const discoveryResult = parseDiscoveryFields(
+        req.body,
+        {
+          category: event.category,
+          city: event.city,
+          state: event.state
+        }
+      )
+
+      if (discoveryResult.error || !discoveryResult.fields) {
+        return res.status(400).json({
+          success: false,
+          message: discoveryResult.error
+        })
+      }
+
       const parsedStartDate = new Date(startDate)
       const parsedEndDate = new Date(endDate)
 
@@ -311,7 +387,7 @@ router.put(
       if (
         !Array.isArray(reminders) ||
         reminders.some(
-          reminder => !allowedReminders.includes(reminder)
+          (reminder: string) => !allowedReminders.includes(reminder as ReminderTiming)
         )
       ) {
         return res.status(400).json({
@@ -333,6 +409,9 @@ router.put(
       event.title = title.trim()
       event.description = description.trim()
       event.venue = venue.trim()
+      event.category = discoveryResult.fields.category
+      event.city = discoveryResult.fields.city
+      event.state = discoveryResult.fields.state
       event.startDate = parsedStartDate
       event.endDate = parsedEndDate
       event.ticketPrice = ticketPrice
@@ -392,6 +471,15 @@ router.post(
         })
       }
 
+      const discoveryResult = parseDiscoveryFields(req.body)
+
+      if (discoveryResult.error || !discoveryResult.fields) {
+        return res.status(400).json({
+          success: false,
+          message: discoveryResult.error
+        })
+      }
+
       const parsedStartDate = new Date(startDate)
       const parsedEndDate = new Date(endDate)
 
@@ -439,7 +527,7 @@ router.post(
       if (
         !Array.isArray(reminders) ||
         reminders.some(
-          reminder => !allowedReminders.includes(reminder)
+          (reminder: string) => !allowedReminders.includes(reminder as ReminderTiming)
         )
       ) {
         return res.status(400).json({
@@ -462,6 +550,7 @@ router.post(
         title: title.trim(),
         description: description.trim(),
         venue: venue.trim(),
+        ...discoveryResult.fields,
         startDate: parsedStartDate,
         endDate: parsedEndDate,
         ticketPrice,

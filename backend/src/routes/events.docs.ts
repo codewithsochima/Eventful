@@ -48,6 +48,18 @@
  *               venue:
  *                 type: string
  *                 example: Abuja International Conference Centre
+ *               category:
+ *                 type: string
+ *                 enum: [Music, Nightlife, Arts, Holidays, Hobbies, Business, Food & Drink, Other]
+ *                 example: Business
+ *               city:
+ *                 type: string
+ *                 maxLength: 80
+ *                 example: Abuja
+ *               state:
+ *                 type: string
+ *                 maxLength: 80
+ *                 example: FCT
  *               startDate:
  *                 type: string
  *                 format: date-time
@@ -175,6 +187,18 @@
  *               venue:
  *                 type: string
  *                 example: Abuja International Conference Centre
+ *               category:
+ *                 type: string
+ *                 enum: [Music, Nightlife, Arts, Holidays, Hobbies, Business, Food & Drink, Other]
+ *                 example: Business
+ *               city:
+ *                 type: string
+ *                 maxLength: 80
+ *                 example: Abuja
+ *               state:
+ *                 type: string
+ *                 maxLength: 80
+ *                 example: FCT
  *               startDate:
  *                 type: string
  *                 format: date-time
