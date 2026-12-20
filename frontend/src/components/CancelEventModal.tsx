@@ -1,3 +1,4 @@
+
 import { useEffect, useRef } from "react"
 import { TriangleAlert } from "lucide-react"
 import type { Event } from "../types"
@@ -6,10 +7,16 @@ import "../styles/cancel-modal.css"
 interface CancelEventModalProps {
   event: Event | null
   onKeep: () => void
-  onConfirm: () => void
+  onConfirm: () => void | Promise<void>
+  isLoading?: boolean
 }
 
-export default function CancelEventModal({ event, onKeep, onConfirm }: CancelEventModalProps) {
+export default function CancelEventModal({
+  event,
+  onKeep,
+  onConfirm,
+  isLoading = false
+}: CancelEventModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const keepRef = useRef<HTMLButtonElement>(null)
   const open = event !== null
@@ -34,10 +41,10 @@ export default function CancelEventModal({ event, onKeep, onConfirm }: CancelEve
       aria-describedby="cancel-modal-description"
       onCancel={(domEvent) => {
         domEvent.preventDefault()
-        onKeep()
+        if (!isLoading) onKeep()
       }}
       onClick={(domEvent) => {
-        if (domEvent.target === domEvent.currentTarget) onKeep()
+        if (domEvent.target === domEvent.currentTarget && !isLoading) onKeep()
       }}
     >
       <div className="cancel-modal-panel">
@@ -57,11 +64,22 @@ export default function CancelEventModal({ event, onKeep, onConfirm }: CancelEve
         </ul>
 
         <div className="cancel-modal-actions">
-          <button type="button" className="btn btn-outline" ref={keepRef} onClick={onKeep}>
+          <button
+            type="button"
+            className="btn btn-outline"
+            ref={keepRef}
+            onClick={onKeep}
+            disabled={isLoading}
+          >
             Keep event
           </button>
-          <button type="button" className="btn btn-danger" onClick={onConfirm}>
-            Confirm cancellation
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={() => void onConfirm()}
+            disabled={isLoading}
+          >
+            {isLoading ? "Cancelling..." : "Confirm cancellation"}
           </button>
         </div>
       </div>

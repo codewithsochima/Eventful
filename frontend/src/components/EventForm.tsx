@@ -1,3 +1,4 @@
+
 import { useRef, useState } from "react"
 import type { ChangeEvent, FormEvent, ReactNode } from "react"
 import { Link } from "react-router-dom"
@@ -24,7 +25,7 @@ interface EventFormProps {
   mode: "create" | "edit"
   initialValues: EventFormValues
   status?: EventStatus
-  onSubmit?: (values: EventFormValues, intent: EventFormIntent) => void
+  onSubmit?: (values: EventFormValues, intent: EventFormIntent) => void | Promise<void>
 }
 
 type TextFieldName = Exclude<keyof EventFormValues, "reminders">
@@ -68,12 +69,14 @@ function validate(values: EventFormValues): FormErrors {
   if (values.startDate && values.startTime && values.endDate && values.endTime) {
     const start = new Date(`${values.startDate}T${values.startTime}`)
     const end = new Date(`${values.endDate}T${values.endTime}`)
+
     if (end <= start) errors.endDate = "The event must end after it starts"
   }
 
   if (!values.venue.trim()) errors.venue = "Enter the venue"
 
   const price = Number(values.ticketPrice)
+
   if (values.ticketPrice.trim() === "") {
     errors.ticketPrice = "Enter a ticket price, or 0 for a free event"
   } else if (!Number.isFinite(price) || price < 0) {
@@ -81,6 +84,7 @@ function validate(values: EventFormValues): FormErrors {
   }
 
   const quantity = Number(values.totalTickets)
+
   if (values.totalTickets.trim() === "") {
     errors.totalTickets = "Enter how many tickets are available"
   } else if (!Number.isInteger(quantity) || quantity < 1) {
@@ -98,9 +102,19 @@ interface FormSectionProps {
   children: ReactNode
 }
 
-function FormSection({ id, icon: Icon, title, description, children }: FormSectionProps) {
+function FormSection({
+  id,
+  icon: Icon,
+  title,
+  description,
+  children
+}: FormSectionProps) {
   return (
-    <section className="form-card" id={`section-${id}`} aria-labelledby={`section-${id}-title`}>
+    <section
+      className="form-card"
+      id={`section-${id}`}
+      aria-labelledby={`section-${id}-title`}
+    >
       <header className="form-card-header">
         <span className="form-card-icon">
           <Icon size={22} aria-hidden="true" />
@@ -115,19 +129,33 @@ function FormSection({ id, icon: Icon, title, description, children }: FormSecti
   )
 }
 
-export default function EventForm({ mode, initialValues, status, onSubmit }: EventFormProps) {
+export default function EventForm({
+  mode,
+  initialValues,
+  status,
+  onSubmit
+}: EventFormProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const [values, setValues] = useState<EventFormValues>(initialValues)
   const [errors, setErrors] = useState<FormErrors>({})
   const [submittedIntent, setSubmittedIntent] = useState<EventFormIntent | null>(null)
+  const [activeIntent, setActiveIntent] = useState<EventFormIntent | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submissionMessage, setSubmissionMessage] = useState("")
+  const [submissionError, setSubmissionError] = useState("")
 
   function update(field: TextFieldName, value: string) {
     setValues((current) => ({ ...current, [field]: value }) as EventFormValues)
     setSubmittedIntent(null)
+    setSubmissionMessage("")
+    setSubmissionError("")
+
     setErrors((current) => {
       const next = { ...current }
       delete next[field]
+
       if (scheduleFields.includes(field)) delete next.endDate
+
       return next
     })
   }
@@ -149,23 +177,62 @@ export default function EventForm({ mode, initialValues, status, onSubmit }: Eve
         ? current.reminders.filter((item) => item !== value)
         : [...current.reminders, value]
     }))
+
     setSubmittedIntent(null)
+    setSubmissionMessage("")
+    setSubmissionError("")
   }
 
-  function submit(intent: EventFormIntent) {
+  async function submit(intent: EventFormIntent) {
+    if (isSubmitting) return
+
     const nextErrors = validate(values)
+
     setErrors(nextErrors)
+    setSubmissionMessage("")
+    setSubmissionError("")
 
     if (Object.keys(nextErrors).length > 0) {
       setSubmittedIntent(null)
+
       requestAnimationFrame(() =>
-        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+        formRef.current
+          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          ?.focus()
       )
+
       return
     }
 
-    if (onSubmit) onSubmit(values, intent)
-    setSubmittedIntent(intent)
+    if (!onSubmit) {
+      setSubmittedIntent(intent)
+      return
+    }
+
+    setIsSubmitting(true)
+    setActiveIntent(intent)
+
+    try {
+      await onSubmit(values, intent)
+      setSubmittedIntent(intent)
+
+      const messages: Record<EventFormIntent, string> = {
+        draft: "Your event has been saved as a draft.",
+        publish: "Your event has been published successfully.",
+        update: "Your event has been updated successfully."
+      }
+
+      setSubmissionMessage(messages[intent])
+    } catch (error) {
+      setSubmissionError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      )
+    } finally {
+      setIsSubmitting(false)
+      setActiveIntent(null)
+    }
   }
 
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
@@ -193,7 +260,12 @@ export default function EventForm({ mode, initialValues, status, onSubmit }: Eve
         </ul>
       </nav>
 
-      <form className="event-form" ref={formRef} onSubmit={handleFormSubmit} noValidate>
+      <form
+        className="event-form"
+        ref={formRef}
+        onSubmit={handleFormSubmit}
+        noValidate
+      >
         <FormSection
           id="basic"
           icon={ClipboardList}
@@ -236,16 +308,36 @@ export default function EventForm({ mode, initialValues, status, onSubmit }: Eve
           <div className="form-group">
             <h3>Starts</h3>
             <div className="form-grid">
-              <InputField label="Start date" name="startDate" type="date" {...text("startDate")} />
-              <InputField label="Start time" name="startTime" type="time" {...text("startTime")} />
+              <InputField
+                label="Start date"
+                name="startDate"
+                type="date"
+                {...text("startDate")}
+              />
+              <InputField
+                label="Start time"
+                name="startTime"
+                type="time"
+                {...text("startTime")}
+              />
             </div>
           </div>
 
           <div className="form-group">
             <h3>Ends</h3>
             <div className="form-grid">
-              <InputField label="End date" name="endDate" type="date" {...text("endDate")} />
-              <InputField label="End time" name="endTime" type="time" {...text("endTime")} />
+              <InputField
+                label="End date"
+                name="endDate"
+                type="date"
+                {...text("endDate")}
+              />
+              <InputField
+                label="End time"
+                name="endTime"
+                type="time"
+                {...text("endTime")}
+              />
             </div>
           </div>
         </FormSection>
@@ -275,6 +367,7 @@ export default function EventForm({ mode, initialValues, status, onSubmit }: Eve
               placeholder="e.g. Port Harcourt"
               {...text("city")}
             />
+
             <SelectField
               label="State"
               name="state"
@@ -311,6 +404,7 @@ export default function EventForm({ mode, initialValues, status, onSubmit }: Eve
               hint="Enter 0 for a free event."
               {...text("ticketPrice")}
             />
+
             <InputField
               label="Total tickets"
               name="totalTickets"
@@ -338,12 +432,16 @@ export default function EventForm({ mode, initialValues, status, onSubmit }: Eve
         >
           <fieldset className="choice-fieldset">
             <legend className="sr-only">Reminder timing</legend>
+
             <div className="choice-grid">
               {reminderOptions.map((option) => {
                 const checked = values.reminders.includes(option.value)
 
                 return (
-                  <label key={option.value} className={checked ? "choice is-selected" : "choice"}>
+                  <label
+                    key={option.value}
+                    className={checked ? "choice is-selected" : "choice"}
+                  >
                     <input
                       type="checkbox"
                       name="reminders"
@@ -351,6 +449,7 @@ export default function EventForm({ mode, initialValues, status, onSubmit }: Eve
                       checked={checked}
                       onChange={() => toggleReminder(option.value)}
                     />
+
                     <span className="choice-body">
                       <strong>{option.title}</strong>
                       <small>{option.description}</small>
@@ -369,7 +468,7 @@ export default function EventForm({ mode, initialValues, status, onSubmit }: Eve
           description={
             mode === "create"
               ? "Save your work as a draft, or publish to make the event live."
-              : "Save your changes to update this event."
+              : "Choose whether to keep this event as a draft or make it live."
           }
         >
           {mode === "create" ? (
@@ -389,6 +488,20 @@ export default function EventForm({ mode, initialValues, status, onSubmit }: Eve
             )
           )}
 
+          {submissionError && (
+            <div className="alert alert-error" role="alert">
+              <Info size={20} aria-hidden="true" />
+              <span>{submissionError}</span>
+            </div>
+          )}
+
+          {submissionMessage && (
+            <div className="alert alert-success" role="status">
+              <Info size={20} aria-hidden="true" />
+              <span>{submissionMessage}</span>
+            </div>
+          )}
+
           {submittedIntent && !onSubmit && (
             <div className="alert alert-info" role="status">
               <Info size={20} aria-hidden="true" />
@@ -399,24 +512,52 @@ export default function EventForm({ mode, initialValues, status, onSubmit }: Eve
           <div className="form-actions">
             {mode === "create" ? (
               <>
-                <button type="button" className="btn btn-outline" onClick={() => submit("draft")}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => void submit("draft")}
+                  disabled={isSubmitting}
+                >
                   <Save size={18} aria-hidden="true" />
-                  Save as draft
+                  {activeIntent === "draft" ? "Saving..." : "Save as draft"}
                 </button>
-                <button type="button" className="btn btn-primary" onClick={() => submit("publish")}>
+
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void submit("publish")}
+                  disabled={isSubmitting}
+                >
                   <Send size={18} aria-hidden="true" />
-                  Publish event
+                  {activeIntent === "publish" ? "Publishing..." : "Publish event"}
                 </button>
+
                 <Link to="/creator/events" className="form-actions-link">
                   Discard
                 </Link>
               </>
             ) : (
               <>
-                <button type="button" className="btn btn-primary" onClick={() => submit("update")}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => void submit("draft")}
+                  disabled={isSubmitting}
+                >
                   <Save size={18} aria-hidden="true" />
-                  Update event
+                  {activeIntent === "draft" ? "Saving..." : "Save as draft"}
                 </button>
+
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void submit("publish")}
+                  disabled={isSubmitting}
+                >
+                  <Send size={18} aria-hidden="true" />
+                  {activeIntent === "publish" ? "Publishing..." : "Publish event"}
+                </button>
+
                 <Link to="/creator/events" className="btn btn-outline">
                   Discard changes
                 </Link>

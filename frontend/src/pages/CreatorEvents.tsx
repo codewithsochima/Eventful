@@ -1,9 +1,9 @@
-import { useState } from "react"
-import { Link, useSearchParams } from "react-router-dom"
+
+import { useCallback, useEffect, useState } from "react"
+import { Link } from "react-router-dom"
 import {
   Ban,
   CalendarDays,
-  CalendarPlus,
   CircleAlert,
   Eye,
   MapPin,
@@ -15,26 +15,16 @@ import {
 } from "lucide-react"
 import Breadcrumb from "../components/Breadcrumb"
 import CancelEventModal from "../components/CancelEventModal"
-import PreviewNotice from "../components/PreviewNotice"
-import PreviewStateSwitcher from "../components/PreviewStateSwitcher"
 import StatusBadge from "../components/StatusBadge"
-import { previewEvents } from "../preview/creatorPreviewData"
+import { useAuth } from "../context/AuthContext"
 import type { Event, EventStatus } from "../types"
+import { cancelEvent, getMyEvents } from "../services/events"
 import { formatEventDateTime, formatPrice, normalize } from "../utils/events"
 import "../styles/forms.css"
 import "../styles/event-card.css"
 import "../styles/creator.css"
 
-type PreviewState = "list" | "loading" | "empty" | "error"
-
 type StatusFilter = "all" | EventStatus
-
-const previewOptions: { value: PreviewState; label: string }[] = [
-  { value: "list", label: "Events" },
-  { value: "loading", label: "Loading" },
-  { value: "empty", label: "Empty" },
-  { value: "error", label: "Error" }
-]
 
 const filterOptions: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -42,10 +32,6 @@ const filterOptions: { value: StatusFilter; label: string }[] = [
   { value: "draft", label: "Drafts" },
   { value: "cancelled", label: "Cancelled" }
 ]
-
-function parsePreviewState(value: string | null): PreviewState {
-  return previewOptions.some((option) => option.value === value) ? (value as PreviewState) : "list"
-}
 
 function getPlace(event: Event) {
   return [event.city, event.state].filter(Boolean).join(", ")
@@ -61,7 +47,13 @@ function EventThumb({ event }: { event: Event }) {
   )
 }
 
-function EventActions({ event, onCancel }: { event: Event; onCancel: (event: Event) => void }) {
+function EventActions({
+  event,
+  onCancel
+}: {
+  event: Event
+  onCancel: (event: Event) => void
+}) {
   const cancelled = event.status === "cancelled"
 
   return (
@@ -89,15 +81,45 @@ function EventActions({ event, onCancel }: { event: Event; onCancel: (event: Eve
 }
 
 export default function CreatorEvents() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const previewState = parsePreviewState(searchParams.get("preview"))
+  const { token } = useAuth()
 
+  const [events, setEvents] = useState<Event[]>([])
   const [filter, setFilter] = useState<StatusFilter>("all")
   const [query, setQuery] = useState("")
   const [cancelTarget, setCancelTarget] = useState<Event | null>(null)
   const [notice, setNotice] = useState("")
+  const [error, setError] = useState("")
+  const [loading, setLoading] = useState(true)
+  const [cancelling, setCancelling] = useState(false)
 
-  const events = previewEvents
+  const loadEvents = useCallback(async () => {
+    if (!token) {
+      setError("Please sign in to view your events.")
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setError("")
+
+    try {
+      const response = await getMyEvents(token)
+      setEvents(response.events)
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while loading your events."
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [token])
+
+  useEffect(() => {
+    void loadEvents()
+  }, [loadEvents])
+
   const counts: Record<StatusFilter, number> = {
     all: events.length,
     published: events.filter((event) => event.status === "published").length,
@@ -106,19 +128,47 @@ export default function CreatorEvents() {
   }
 
   const term = normalize(query)
+
   const visibleEvents = events.filter(
     (event) =>
       (filter === "all" || event.status === filter) &&
-      (!term || normalize(`${event.title} ${event.venue} ${event.city ?? ""}`).includes(term))
+      (!term ||
+        normalize(
+          `${event.title} ${event.venue} ${event.city ?? ""} ${event.state ?? ""}`
+        ).includes(term))
   )
-
-  function changePreview(value: PreviewState) {
-    setSearchParams(value === "list" ? {} : { preview: value })
-  }
 
   function clearFilters() {
     setFilter("all")
     setQuery("")
+  }
+
+  async function handleCancel() {
+    if (!cancelTarget || !token || cancelling) return
+
+    setCancelling(true)
+    setNotice("")
+
+    try {
+      const response = await cancelEvent(cancelTarget._id, token)
+
+      setEvents((currentEvents) =>
+        currentEvents.map((event) =>
+          event._id === response.event._id ? response.event : event
+        )
+      )
+
+      setNotice(response.message)
+      setCancelTarget(null)
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while cancelling the event."
+      )
+    } finally {
+      setCancelling(false)
+    }
   }
 
   return (
@@ -137,22 +187,26 @@ export default function CreatorEvents() {
           </Link>
         </header>
 
-        <PreviewNotice>
-          Sample events are shown to preview the layout. Use the design preview switcher at the bottom
-          of the page to see the loading, empty and error states.
-        </PreviewNotice>
-
         {notice && (
           <div className="alert alert-info creator-notice" role="status">
             <span>{notice}</span>
-            <button type="button" className="creator-notice-close" onClick={() => setNotice("")} aria-label="Dismiss message">
+            <button
+              type="button"
+              className="creator-notice-close"
+              onClick={() => setNotice("")}
+              aria-label="Dismiss message"
+            >
               <X size={16} />
             </button>
           </div>
         )}
 
-        {previewState === "loading" && (
-          <div className="events-skeleton" aria-busy="true" aria-label="Loading your events">
+        {loading && (
+          <div
+            className="events-skeleton"
+            aria-busy="true"
+            aria-label="Loading your events"
+          >
             {Array.from({ length: 5 }, (_, index) => (
               <div className="events-skeleton-row" key={index}>
                 <span className="events-skeleton-thumb" />
@@ -166,23 +220,27 @@ export default function CreatorEvents() {
           </div>
         )}
 
-        {previewState === "error" && (
+        {!loading && error && (
           <div className="creator-message" role="alert">
             <span className="creator-message-icon creator-message-icon-error">
               <CircleAlert size={28} />
             </span>
             <h2>We couldn’t load your events</h2>
-            <p>Something went wrong while loading this page. Check your connection and try again.</p>
-            <button type="button" className="btn btn-primary" onClick={() => changePreview("list")}>
+            <p>{error}</p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void loadEvents()}
+            >
               Try again
             </button>
           </div>
         )}
 
-        {previewState === "empty" && (
+        {!loading && !error && events.length === 0 && (
           <div className="creator-message">
             <span className="creator-message-icon">
-              <CalendarPlus size={28} />
+              <CalendarDays size={28} />
             </span>
             <h2>You haven’t created any events yet</h2>
             <p>Set up your first event in a few steps and start selling tickets.</p>
@@ -198,7 +256,7 @@ export default function CreatorEvents() {
           </div>
         )}
 
-        {previewState === "list" && (
+        {!loading && !error && events.length > 0 && (
           <>
             <div className="events-toolbar">
               <div className="events-tabs" role="group" aria-label="Filter by status">
@@ -206,12 +264,18 @@ export default function CreatorEvents() {
                   <button
                     key={option.value}
                     type="button"
-                    className={filter === option.value ? "events-tab is-active" : "events-tab"}
+                    className={
+                      filter === option.value
+                        ? "events-tab is-active"
+                        : "events-tab"
+                    }
                     aria-pressed={filter === option.value}
                     onClick={() => setFilter(option.value)}
                   >
                     {option.label}
-                    <span className="events-tab-count">{counts[option.value]}</span>
+                    <span className="events-tab-count">
+                      {counts[option.value]}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -232,7 +296,11 @@ export default function CreatorEvents() {
               <div className="creator-message creator-message-compact">
                 <h2>No events match</h2>
                 <p>Try a different status or search term.</p>
-                <button type="button" className="btn btn-outline" onClick={clearFilters}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={clearFilters}
+                >
                   Clear filters
                 </button>
               </div>
@@ -259,24 +327,36 @@ export default function CreatorEvents() {
                             <div className="event-cell">
                               <EventThumb event={event} />
                               <div>
-                                <Link to={`/creator/events/${event._id}/edit`} className="event-cell-title">
+                                <Link
+                                  to={`/creator/events/${event._id}/edit`}
+                                  className="event-cell-title"
+                                >
                                   {event.title}
                                 </Link>
-                                <p className="event-cell-meta">{event.category ?? "No category"}</p>
+                                <p className="event-cell-meta">
+                                  {event.category ?? "No category"}
+                                </p>
                               </div>
                             </div>
                           </td>
                           <td>{formatEventDateTime(event.startDate)}</td>
                           <td>
                             {event.venue}
-                            {getPlace(event) && <span className="cell-muted">{getPlace(event)}</span>}
+                            {getPlace(event) && (
+                              <span className="cell-muted">
+                                {getPlace(event)}
+                              </span>
+                            )}
                           </td>
                           <td>{formatPrice(event.ticketPrice)}</td>
                           <td>
                             <StatusBadge status={event.status} />
                           </td>
                           <td>
-                            <EventActions event={event} onCancel={setCancelTarget} />
+                            <EventActions
+                              event={event}
+                              onCancel={setCancelTarget}
+                            />
                           </td>
                         </tr>
                       ))}
@@ -290,10 +370,15 @@ export default function CreatorEvents() {
                       <div className="events-card-top">
                         <EventThumb event={event} />
                         <div className="events-card-heading">
-                          <Link to={`/creator/events/${event._id}/edit`} className="event-cell-title">
+                          <Link
+                            to={`/creator/events/${event._id}/edit`}
+                            className="event-cell-title"
+                          >
                             {event.title}
                           </Link>
-                          <p className="event-cell-meta">{event.category ?? "No category"}</p>
+                          <p className="event-cell-meta">
+                            {event.category ?? "No category"}
+                          </p>
                         </div>
                         <StatusBadge status={event.status} />
                       </div>
@@ -305,7 +390,9 @@ export default function CreatorEvents() {
                         </li>
                         <li>
                           <MapPin size={16} aria-hidden="true" />
-                          {[event.venue, getPlace(event)].filter(Boolean).join(" • ")}
+                          {[event.venue, getPlace(event)]
+                            .filter(Boolean)
+                            .join(" • ")}
                         </li>
                         <li>
                           <Ticket size={16} aria-hidden="true" />
@@ -313,7 +400,10 @@ export default function CreatorEvents() {
                         </li>
                       </ul>
 
-                      <EventActions event={event} onCancel={setCancelTarget} />
+                      <EventActions
+                        event={event}
+                        onCancel={setCancelTarget}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -321,20 +411,20 @@ export default function CreatorEvents() {
             )}
           </>
         )}
-
-        <PreviewStateSwitcher current={previewState} options={previewOptions} onChange={changePreview} />
       </div>
 
       <CancelEventModal
         event={cancelTarget}
         onKeep={() => setCancelTarget(null)}
-        onConfirm={() => {
-          setNotice(
-            `Preview only: “${cancelTarget?.title ?? "this event"}” wasn’t cancelled because cancellation isn’t connected yet.`
-          )
-          setCancelTarget(null)
-        }}
+        onConfirm={handleCancel}
+        isLoading={cancelling}
       />
+
+      {cancelling && (
+        <span className="sr-only" role="status">
+          Cancelling event...
+        </span>
+      )}
     </main>
   )
 }
