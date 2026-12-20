@@ -13,6 +13,7 @@ const AVAILABLE_ROUTES = [
   "/creator/dashboard",
   "/creator/events",
   "/creator/events/new",
+  "/creator/analytics",
 ]
 
 export default function CreatorSidebar({

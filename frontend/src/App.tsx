@@ -10,8 +10,13 @@ import Home from "./pages/Home"
 import Login from "./pages/Login"
 import Register from "./pages/Register"
 import CreatorDashboardPage from "./pages/creator/CreatorDashboardPage"
+import CreatorAnalyticsPage from "./pages/creator/CreatorAnalyticsPage"
 
-function CreatorRoute() {
+function CreatorRoute({
+  children,
+}: {
+  children: React.ReactNode
+}) {
   const { user, token } = useAuth()
 
   if (!token || !user) {
@@ -22,7 +27,7 @@ function CreatorRoute() {
     return <Navigate to="/" replace />
   }
 
-  return <CreatorDashboardPage />
+  return <>{children}</>
 }
 
 function App() {
@@ -37,7 +42,24 @@ function App() {
         <Route path="*" element={<Home />} />
       </Route>
 
-      <Route path="/creator/dashboard" element={<CreatorRoute />} />
+      <Route
+        path="/creator/dashboard"
+        element={
+          <CreatorRoute>
+            <CreatorDashboardPage />
+          </CreatorRoute>
+        }
+      />
+
+      <Route
+        path="/creator/analytics"
+        element={
+          <CreatorRoute>
+            <CreatorAnalyticsPage />
+          </CreatorRoute>
+        }
+      />
+
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
     </Routes>
