@@ -1,0 +1,156 @@
+
+.event-card {
+  min-width: 0;
+}
+
+.event-card-media {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-alt);
+}
+
+.event-card-media-link {
+  display: block;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+}
+
+.event-card-media-link img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.event-card:hover .event-card-media-link img {
+  transform: scale(1.04);
+}
+
+.event-card-placeholder {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px;
+  background: #eceef2;
+  color: #4d5668;
+}
+
+.event-card-placeholder span {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.event-card-placeholder[data-category="Music"] {
+  background: #dbe7ff;
+  color: #1d3f9e;
+}
+
+.event-card-placeholder[data-category="Nightlife"] {
+  background: #d6dcea;
+  color: #1c2a4a;
+}
+
+.event-card-placeholder[data-category="Arts"] {
+  background: #fde2e4;
+  color: #8a1f2d;
+}
+
+.event-card-placeholder[data-category="Holidays"] {
+  background: #fde9c9;
+  color: #7a4a05;
+}
+
+.event-card-placeholder[data-category="Hobbies"] {
+  background: #d8f0e3;
+  color: #14583a;
+}
+
+.event-card-placeholder[data-category="Business"] {
+  background: #dfe5ec;
+  color: #26384f;
+}
+
+.event-card-placeholder[data-category="Food & Drink"] {
+  background: #ffe2d1;
+  color: #8a3a10;
+}
+
+.event-card-placeholder[data-category="Other"] {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.event-card-share {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(14, 26, 51, 0.25);
+}
+
+.event-card-share:hover {
+  background: var(--surface-alt);
+}
+
+.event-card-toast {
+  position: absolute;
+  right: 56px;
+  bottom: 16px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.event-card-body {
+  padding-top: 12px;
+}
+
+.event-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+  -webkit-line-clamp: 3;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.event-card-title a:hover {
+  text-decoration: underline;
+}
+
+.event-card-date,
+.event-card-venue,
+.event-card-price {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.event-card-date {
+  margin-top: 8px;
+  font-weight: 700;
+}
+
+.event-card-venue {
+  color: var(--muted);
+}
+
+.event-card-price {
+  font-weight: 700;
+}
