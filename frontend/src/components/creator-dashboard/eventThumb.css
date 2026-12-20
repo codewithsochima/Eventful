@@ -1,0 +1,64 @@
+
+.cd-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 88px;
+  height: 64px;
+  border-radius: 10px;
+}
+
+.cd-thumb--music {
+  background: #fde8f1;
+  color: #c2255c;
+}
+
+.cd-thumb--nightlife {
+  background: #eee8ff;
+  color: #7045b5;
+}
+
+.cd-thumb--arts {
+  background: #e9e5ff;
+  color: #6545b5;
+}
+
+.cd-thumb--holidays {
+  background: #fff0dc;
+  color: #b45309;
+}
+
+.cd-thumb--hobbies {
+  background: #e3f6ee;
+  color: #0f8a5f;
+}
+
+.cd-thumb--business {
+  background: #e6edfd;
+  color: #2f55c9;
+}
+
+.cd-thumb--food-drink {
+  background: #fdf1dc;
+  color: #b45309;
+}
+
+.cd-thumb--other {
+  background: #edf0f4;
+  color: #596579;
+}
+
+.cd-event__date-line {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cd-ink);
+}
+
+@media (max-width: 640px) {
+  .cd-thumb {
+    width: 64px;
+    height: 64px;
+  }
+}

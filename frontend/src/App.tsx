@@ -1,4 +1,6 @@
-import { Route, Routes } from "react-router-dom"
+
+import { Navigate, Route, Routes } from "react-router-dom"
+import { useAuth } from "./context/AuthContext"
 import SiteLayout from "./components/SiteLayout"
 import CreateEvent from "./pages/CreateEvent"
 import CreatorEvents from "./pages/CreatorEvents"
@@ -7,6 +9,21 @@ import EventDetails from "./pages/EventDetails"
 import Home from "./pages/Home"
 import Login from "./pages/Login"
 import Register from "./pages/Register"
+import CreatorDashboardPage from "./pages/creator/CreatorDashboardPage"
+
+function CreatorRoute() {
+  const { user, token } = useAuth()
+
+  if (!token || !user) {
+    return <Navigate to="/login" replace />
+  }
+
+  if (user.role !== "creator") {
+    return <Navigate to="/" replace />
+  }
+
+  return <CreatorDashboardPage />
+}
 
 function App() {
   return (
@@ -20,6 +37,7 @@ function App() {
         <Route path="*" element={<Home />} />
       </Route>
 
+      <Route path="/creator/dashboard" element={<CreatorRoute />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
     </Routes>
