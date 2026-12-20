@@ -1,0 +1,95 @@
+.cancel-modal {
+  width: min(480px, calc(100% - 32px));
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgba(14, 26, 51, 0.35);
+}
+
+.cancel-modal::backdrop {
+  background: rgba(14, 26, 51, 0.55);
+}
+
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+.cancel-modal-panel {
+  padding: 28px;
+}
+
+.cancel-modal-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #fdebc8;
+  color: #92520a;
+}
+
+.cancel-modal h2 {
+  margin-top: 16px;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.cancel-modal-panel > p {
+  margin-top: 8px;
+  color: var(--ink-soft);
+}
+
+.cancel-modal-panel > p strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.cancel-modal-list {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0 24px;
+  padding: 14px 16px 14px 34px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  color: var(--ink-soft);
+  font-size: 15px;
+  list-style: disc;
+}
+
+.cancel-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.cancel-modal-actions .btn {
+  min-height: 48px;
+}
+
+.btn-danger {
+  background: #c4251c;
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: #a81e16;
+}
+
+@media (max-width: 519px) {
+  .cancel-modal-panel {
+    padding: 22px 18px;
+  }
+
+  .cancel-modal-actions {
+    flex-direction: column;
+  }
+
+  .cancel-modal-actions .btn {
+    width: 100%;
+  }
+}
